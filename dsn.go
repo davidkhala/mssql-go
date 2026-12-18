@@ -28,14 +28,13 @@ type ConnConfig struct {
 	Instance           string
 	Database           string
 	ReadOnly           bool
-	AppName            string
 	PacketSize         int
 	PacketSizeExplicit bool
 }
 
 // ParseConnConfig builds a ConnConfig from MSSQL_* variables read through getenv:
 // MSSQL_DSN, MSSQL_HOST, MSSQL_PORT, MSSQL_INSTANCE, MSSQL_USER, MSSQL_PASSWORD, MSSQL_DATABASE,
-// MSSQL_READONLY, MSSQL_APP_NAME and MSSQL_PACKET_SIZE.
+// MSSQL_READONLY and MSSQL_PACKET_SIZE.
 func ParseConnConfig(getenv func(string) string) (ConnConfig, error) {
 	rawPacketSize := strings.TrimSpace(getenv("MSSQL_PACKET_SIZE"))
 	packetSize, err := ParsePositiveIntEnv(getenv, "MSSQL_PACKET_SIZE", DefaultPacketSize)
@@ -53,7 +52,6 @@ func ParseConnConfig(getenv func(string) string) (ConnConfig, error) {
 
 	cfg := ConnConfig{
 		ReadOnly:           readOnly,
-		AppName:            strings.TrimSpace(getenv("MSSQL_APP_NAME")),
 		PacketSize:         packetSize,
 		PacketSizeExplicit: rawPacketSize != "",
 	}
@@ -143,8 +141,8 @@ func setQueryKeyFold(q url.Values, key, val string) {
 }
 
 // BuildDSN returns a go-mssqldb connection string for cfg.
-// A non-URL DSN (ADO/ODBC style) is returned untouched; a sqlserver:// URL DSN gets packet size,
-// app name and TrustServerCertificate injected when absent.
+// A non-URL DSN (ADO/ODBC style) is returned untouched; a sqlserver:// URL DSN gets packet size
+// and TrustServerCertificate injected when absent.
 func BuildDSN(cfg ConnConfig) (string, error) {
 	if cfg.PacketSize < MinPacketSize || cfg.PacketSize > MaxPacketSize {
 		return "", fmt.Errorf("invalid MSSQL_PACKET_SIZE %d: must be between %d and %d", cfg.PacketSize, MinPacketSize, MaxPacketSize)
@@ -181,9 +179,6 @@ func BuildDSN(cfg ConnConfig) (string, error) {
 		if cfg.PacketSizeExplicit || !hasQueryKeyFold(q, "packet size") {
 			setQueryKeyFold(q, "packet size", strconv.Itoa(cfg.PacketSize))
 		}
-		if cfg.AppName != "" && !hasQueryKeyFold(q, "app name") {
-			setQueryKeyFold(q, "app name", cfg.AppName)
-		}
 		if !hasQueryKeyFold(q, "TrustServerCertificate") {
 			setQueryKeyFold(q, "TrustServerCertificate", "true")
 		}
@@ -199,9 +194,6 @@ func BuildDSN(cfg ConnConfig) (string, error) {
 
 	q := url.Values{}
 	q.Set("packet size", strconv.Itoa(cfg.PacketSize))
-	if cfg.AppName != "" {
-		q.Set("app name", cfg.AppName)
-	}
 	if cfg.Database != "" {
 		q.Set("database", cfg.Database)
 	}

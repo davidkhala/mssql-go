@@ -41,30 +41,11 @@ func TestBuildDSN(t *testing.T) {
 	if got := u.Query().Get("packet size"); got != "16383" {
 		t.Fatalf("expected packet size=16383, got %q in %q", got, dsn)
 	}
-	if u.Query().Has("app name") {
-		t.Fatalf("expected no app name when MSSQL_APP_NAME is unset, got %q", dsn)
-	}
 	if got := u.Query().Get("database"); got != "AdventureWorks" {
 		t.Fatalf("expected database=AdventureWorks, got %q in %q", got, dsn)
 	}
 	if got := u.Query().Get("TrustServerCertificate"); got != "true" {
 		t.Fatalf("expected TrustServerCertificate=true, got %q in %q", got, dsn)
-	}
-
-	// MSSQL_APP_NAME is passed through
-	cfgApp, err := ParseConnConfig(envFromMap(map[string]string{
-		"MSSQL_USER": "sa", "MSSQL_PASSWORD": "pw", "MSSQL_APP_NAME": "my-tool",
-	}))
-	if err != nil {
-		t.Fatalf("ParseConnConfig app name failed: %v", err)
-	}
-	dsnApp, err := BuildDSN(cfgApp)
-	if err != nil {
-		t.Fatalf("BuildDSN app name failed: %v", err)
-	}
-	uApp, _ := url.Parse(dsnApp)
-	if got := uApp.Query().Get("app name"); got != "my-tool" {
-		t.Fatalf("expected app name=my-tool, got %q", dsnApp)
 	}
 
 	// Named instance without explicit port omits :1433
@@ -127,9 +108,6 @@ func TestBuildDSN(t *testing.T) {
 	u2, _ := url.Parse(dsn2)
 	if u2.Query().Get("packet size") != "16383" {
 		t.Fatalf("expected injected packet size=16383, got %q", dsn2)
-	}
-	if u2.Query().Has("app name") {
-		t.Fatalf("expected no injected app name, got %q", dsn2)
 	}
 	if u2.Query().Get("TrustServerCertificate") != "true" {
 		t.Fatalf("expected injected TrustServerCertificate=true, got %q", dsn2)
