@@ -16,7 +16,7 @@ func TestBuildDSN(t *testing.T) {
 		"MSSQL_HOST":     "db.example.com",
 		"MSSQL_PORT":     "1433",
 		"MSSQL_DATABASE": "AdventureWorks",
-	}), "")
+	}))
 	if err != nil {
 		t.Fatalf("ParseConnConfig failed: %v", err)
 	}
@@ -41,8 +41,8 @@ func TestBuildDSN(t *testing.T) {
 	if got := u.Query().Get("packet size"); got != "16383" {
 		t.Fatalf("expected packet size=16383, got %q in %q", got, dsn)
 	}
-	if got := u.Query().Get("app name"); got != DefaultAppName {
-		t.Fatalf("expected app name=%q, got %q in %q", DefaultAppName, got, dsn)
+	if u.Query().Has("app name") {
+		t.Fatalf("expected no app name when MSSQL_APP_NAME is unset, got %q", dsn)
 	}
 	if got := u.Query().Get("database"); got != "AdventureWorks" {
 		t.Fatalf("expected database=AdventureWorks, got %q in %q", got, dsn)
@@ -51,12 +51,20 @@ func TestBuildDSN(t *testing.T) {
 		t.Fatalf("expected TrustServerCertificate=true, got %q in %q", got, dsn)
 	}
 
-	// Custom default app name
+	// MSSQL_APP_NAME is passed through
 	cfgApp, err := ParseConnConfig(envFromMap(map[string]string{
-		"MSSQL_USER": "sa", "MSSQL_PASSWORD": "pw",
-	}), "my-tool")
-	if err != nil || cfgApp.AppName != "my-tool" {
-		t.Fatalf("expected AppName=my-tool, got %q (err=%v)", cfgApp.AppName, err)
+		"MSSQL_USER": "sa", "MSSQL_PASSWORD": "pw", "MSSQL_APP_NAME": "my-tool",
+	}))
+	if err != nil {
+		t.Fatalf("ParseConnConfig app name failed: %v", err)
+	}
+	dsnApp, err := BuildDSN(cfgApp)
+	if err != nil {
+		t.Fatalf("BuildDSN app name failed: %v", err)
+	}
+	uApp, _ := url.Parse(dsnApp)
+	if got := uApp.Query().Get("app name"); got != "my-tool" {
+		t.Fatalf("expected app name=my-tool, got %q", dsnApp)
 	}
 
 	// Named instance without explicit port omits :1433
@@ -66,7 +74,7 @@ func TestBuildDSN(t *testing.T) {
 		"MSSQL_HOST":     "db.example.com",
 		"MSSQL_INSTANCE": "SQLEXPRESS",
 		"MSSQL_READONLY": "true",
-	}), "")
+	}))
 	if err != nil {
 		t.Fatalf("ParseConnConfig instance failed: %v", err)
 	}
@@ -92,7 +100,7 @@ func TestBuildDSN(t *testing.T) {
 		"MSSQL_HOST":     "db.example.com",
 		"MSSQL_PORT":     "14330",
 		"MSSQL_INSTANCE": "SQLEXPRESS",
-	}), "")
+	}))
 	if err != nil {
 		t.Fatalf("ParseConnConfig instance+port failed: %v", err)
 	}
@@ -108,7 +116,7 @@ func TestBuildDSN(t *testing.T) {
 	// MSSQL_DSN URL injection preserves existing packet size when MSSQL_PACKET_SIZE is not explicit
 	cfgDSN, err := ParseConnConfig(envFromMap(map[string]string{
 		"MSSQL_DSN": "sqlserver://u:p@host:1433?database=appdb",
-	}), "")
+	}))
 	if err != nil {
 		t.Fatalf("ParseConnConfig DSN failed: %v", err)
 	}
@@ -120,8 +128,8 @@ func TestBuildDSN(t *testing.T) {
 	if u2.Query().Get("packet size") != "16383" {
 		t.Fatalf("expected injected packet size=16383, got %q", dsn2)
 	}
-	if u2.Query().Get("app name") != DefaultAppName {
-		t.Fatalf("expected injected app name=%q, got %q", DefaultAppName, dsn2)
+	if u2.Query().Has("app name") {
+		t.Fatalf("expected no injected app name, got %q", dsn2)
 	}
 	if u2.Query().Get("TrustServerCertificate") != "true" {
 		t.Fatalf("expected injected TrustServerCertificate=true, got %q", dsn2)
@@ -130,7 +138,7 @@ func TestBuildDSN(t *testing.T) {
 	// Existing packet size in DSN is preserved when MSSQL_PACKET_SIZE is not explicit
 	cfgDSNKeep, err := ParseConnConfig(envFromMap(map[string]string{
 		"MSSQL_DSN": "sqlserver://u:p@host:1433?packet%20size=8192",
-	}), "")
+	}))
 	if err != nil {
 		t.Fatalf("ParseConnConfig DSN keep failed: %v", err)
 	}
@@ -147,7 +155,7 @@ func TestBuildDSN(t *testing.T) {
 	adoDSN := "server=localhost;user id=sa;password=pw;database=master;"
 	cfgADO, err := ParseConnConfig(envFromMap(map[string]string{
 		"MSSQL_DSN": adoDSN,
-	}), "")
+	}))
 	if err != nil {
 		t.Fatalf("ParseConnConfig ADO failed: %v", err)
 	}
@@ -161,7 +169,7 @@ func TestBuildDSN(t *testing.T) {
 		cfgBadTLS, err := ParseConnConfig(envFromMap(map[string]string{
 			"MSSQL_DSN":         "sqlserver://u:p@host:1433?encrypt=" + enc,
 			"MSSQL_PACKET_SIZE": "32767",
-		}), "")
+		}))
 		if err != nil {
 			t.Fatalf("ParseConnConfig failed for encrypt=%s: %v", enc, err)
 		}
@@ -175,7 +183,7 @@ func TestBuildDSN(t *testing.T) {
 		{"MSSQL_USER": "sa", "MSSQL_PASSWORD": "pw", "MSSQL_PACKET_SIZE": "32767"},
 		{"MSSQL_DSN": "sqlserver://u:p@host:1433?encrypt=disable", "MSSQL_PACKET_SIZE": "32767"},
 	} {
-		cfgUnenc, err := ParseConnConfig(envFromMap(env), "")
+		cfgUnenc, err := ParseConnConfig(envFromMap(env))
 		if err != nil {
 			t.Fatalf("ParseConnConfig failed for %v: %v", env, err)
 		}

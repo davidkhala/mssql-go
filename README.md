@@ -28,7 +28,7 @@ go get github.com/davidkhala/mssql-go
 | `MSSQL_PASSWORD` | _(required unless `MSSQL_DSN`)_ | Login password. |
 | `MSSQL_DATABASE` | _(empty)_ | Target database name. |
 | `MSSQL_READONLY` | `false` | Sets `applicationintent=ReadOnly`. |
-| `MSSQL_APP_NAME` | `mssql-go` (or the `defaultAppName` passed to `ParseConnConfig`) | Application name reported to SQL Server. |
+| `MSSQL_APP_NAME` | _(empty)_ | Application name reported to SQL Server; not set when empty. |
 | `MSSQL_PACKET_SIZE` | `16383` | TDS packet size (`512..32767`). `TrustServerCertificate=true` is enabled by default, and SQL Server TLS caps packet size at `16383`. |
 | `MSSQL_CONNECT_TIMEOUT` | `15s` | Per-attempt timeout used by `RetryConnect`. |
 | `MSSQL_CONNECT_RETRIES` | `12` | Retries after an initial connection failure. |
@@ -37,7 +37,7 @@ go get github.com/davidkhala/mssql-go
 ## Example
 
 ```go
-cfg, err := mssql.ParseConnConfig(os.Getenv, "my-app")
+cfg, err := mssql.ParseConnConfig(os.Getenv)
 db, err := mssql.Open(cfg)
 
 retryCfg, err := mssql.ParseRetryConfig(os.Getenv)

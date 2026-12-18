@@ -16,7 +16,6 @@ const (
 	MaxEncryptedPacketSize = 16383
 	MaxPacketSize          = 32767
 	DefaultPacketSize      = 16383
-	DefaultAppName         = "mssql-go"
 )
 
 // ConnConfig describes how to reach a SQL Server. When DSN is set it takes precedence over the discrete fields.
@@ -36,12 +35,8 @@ type ConnConfig struct {
 
 // ParseConnConfig builds a ConnConfig from MSSQL_* variables read through getenv:
 // MSSQL_DSN, MSSQL_HOST, MSSQL_PORT, MSSQL_INSTANCE, MSSQL_USER, MSSQL_PASSWORD, MSSQL_DATABASE,
-// MSSQL_READONLY, MSSQL_APP_NAME and MSSQL_PACKET_SIZE. defaultAppName is used when MSSQL_APP_NAME is unset
-// (DefaultAppName when empty).
-func ParseConnConfig(getenv func(string) string, defaultAppName string) (ConnConfig, error) {
-	if defaultAppName == "" {
-		defaultAppName = DefaultAppName
-	}
+// MSSQL_READONLY, MSSQL_APP_NAME and MSSQL_PACKET_SIZE.
+func ParseConnConfig(getenv func(string) string) (ConnConfig, error) {
 	rawPacketSize := strings.TrimSpace(getenv("MSSQL_PACKET_SIZE"))
 	packetSize, err := ParsePositiveIntEnv(getenv, "MSSQL_PACKET_SIZE", DefaultPacketSize)
 	if err != nil {
@@ -56,14 +51,9 @@ func ParseConnConfig(getenv func(string) string, defaultAppName string) (ConnCon
 		return ConnConfig{}, err
 	}
 
-	appName := strings.TrimSpace(getenv("MSSQL_APP_NAME"))
-	if appName == "" {
-		appName = defaultAppName
-	}
-
 	cfg := ConnConfig{
 		ReadOnly:           readOnly,
-		AppName:            appName,
+		AppName:            strings.TrimSpace(getenv("MSSQL_APP_NAME")),
 		PacketSize:         packetSize,
 		PacketSizeExplicit: rawPacketSize != "",
 	}
