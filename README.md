@@ -16,6 +16,16 @@ go get github.com/davidkhala/mssql-go
 | `retry.go` | `RetryConfig`, `ParseRetryConfig`, `RetryConnect` |
 | `meta.go` | `ResolveCurrentSchema`, `QueryUserConnectionsLimit`, `ResolveNonLobColumns` |
 
+## Package `secrets`
+
+Subpackage `github.com/davidkhala/mssql-go/secrets` provides credential resolution across different providers (URI schemes).
+
+| File | Contents |
+|---|---|
+| `provider.go` | `SecretResult`, `SecretProvider` interface, `Manager`, `DefaultManager`, `DetectScheme` |
+| `file.go` | `FileProvider` (handles `file://...` URIs and plain file paths for JSON / text secrets) |
+| `env.go` | `EnvProvider` (handles `env://...` URIs for environment variables) |
+
 ## Connection environment variables
 
 | Variable | Default | Description |
